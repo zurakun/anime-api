@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fhmie — Anime REST API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700;900&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@300;400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink:      #0d0d0f;
+      --paper:    #f5f0e8;
+      --red:      #c0392b;
+      --red-dark: #922b21;
+      --gold:     #c8a96e;
+      --muted:    #8a7f70;
+      --border:   rgba(200,169,110,0.3);
+      --card-bg:  rgba(245,240,232,0.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: #0a0a0c;
+      color: var(--paper);
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 300;
+      overflow-x: hidden;
+      cursor: default;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.4;
+    }
+
+    /* ── VERTICAL JAPANESE TEXT (decorative) ── */
+    .jp-vert {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-family: 'Noto Serif JP', serif;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: rgba(200,169,110,0.25);
+      position: fixed;
+      user-select: none;
+    }
+    .jp-vert-left  { left: 18px;  top: 50%; transform: translateY(-50%); }
+    .jp-vert-right { right: 18px; top: 50%; transform: translateY(-50%); }
+
+    /* ── KANJI WATERMARK ── */
+    .kanji-bg {
+      position: fixed;
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 900;
+      font-size: clamp(180px, 25vw, 360px);
+      color: rgba(192,57,43,0.04);
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      line-height: 1;
+    }
+    .kanji-bg.k1 { top: -40px;  right: -20px; }
+    .kanji-bg.k2 { bottom: -60px; left: -20px;  font-size: clamp(140px, 20vw, 280px); color: rgba(200,169,110,0.03); }
+
+    /* ── HEADER ── */
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 0 clamp(24px, 6vw, 100px);
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      background: rgba(10,10,12,0.85);
+      position: sticky;
+      top: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .logo-main {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 700;
+      font-size: 22px;
+      color: var(--paper);
+      letter-spacing: -0.02em;
+    }
+    .logo-main span { color: var(--red); }
+    .logo-jp {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 13px;
+      color: var(--gold);
+      opacity: 0.7;
+    }
+
+    .header-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      background: rgba(192,57,43,0.15);
+      border: 1px solid rgba(192,57,43,0.35);
+      color: var(--red);
+      padding: 4px 12px;
+      letter-spacing: 0.08em;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      z-index: 1;
+      padding: clamp(60px, 10vh, 120px) clamp(24px, 6vw, 100px) clamp(40px, 6vh, 80px);
+      overflow: hidden;
+    }
+
+    /* Horizontal rule with torii gate accent */
+    .hero::after {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), var(--red), var(--gold), transparent);
+      margin-top: clamp(40px, 6vh, 80px);
+      opacity: 0.4;
+    }
+
+    .hero-kana {
+      font-family: 'Noto Serif JP', serif;
+      font-size: clamp(11px, 1.5vw, 14px);
+      color: var(--gold);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.1s forwards;
+    }
+
+    .hero-title {
+      font-family: 'Noto Serif JP', serif;
+      font-size: clamp(40px, 8vw, 96px);
+      font-weight: 900;
+      line-height: 1.0;
+      letter-spacing: -0.03em;
+      margin-bottom: 24px;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.25s forwards;
+    }
+    .hero-title .accent { color: var(--red); }
+    .hero-title .sub {
+      display: block;
+      font-weight: 300;
+      font-size: 0.42em;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      margin-top: 8px;
+    }
+
+    .hero-desc {
+      max-width: 540px;
+      font-size: clamp(13px, 1.4vw, 15px);
+      line-height: 1.8;
+      color: rgba(245,240,232,0.6);
+      margin-bottom: 36px;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.4s forwards;
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.55s forwards;
+    }
+
+    .btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      padding: 12px 28px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-primary {
+      background: var(--red);
+      color: var(--paper);
+      border: 1px solid var(--red);
+    }
+    .btn-primary:hover {
+      background: var(--red-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(192,57,43,0.35);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--gold);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover {
+      border-color: var(--gold);
+      background: rgba(200,169,110,0.08);
+      transform: translateY(-2px);
+    }
+
+    /* ── STATS ROW ── */
+    .stats {
+      position: relative;
+      z-index: 1;
+      padding: 0 clamp(24px, 6vw, 100px) 60px;
+      display: flex;
+      gap: clamp(24px, 4vw, 60px);
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      opacity: 0;
+      animation: fadeUp 0.7s ease forwards;
+    }
+    .stat-item:nth-child(1) { animation-delay: 0.6s; }
+    .stat-item:nth-child(2) { animation-delay: 0.75s; }
+    .stat-item:nth-child(3) { animation-delay: 0.9s; }
+
+    .stat-num {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 700;
+      font-size: 36px;
+      color: var(--paper);
+      line-height: 1;
+    }
+    .stat-num span { color: var(--red); }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── SECTION ── */
+    section {
+      position: relative;
+      z-index: 1;
+      padding: clamp(40px, 6vh, 80px) clamp(24px, 6vw, 100px);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+
+    .section-num {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 13px;
+      color: var(--red);
+      opacity: 0.6;
+      letter-spacing: 0.1em;
+      padding-bottom: 4px;
+    }
+
+    .section-title {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 700;
+      font-size: clamp(20px, 3vw, 28px);
+      letter-spacing: -0.01em;
+    }
+
+    .section-jp {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 13px;
+      color: var(--gold);
+      opacity: 0.5;
+      margin-left: auto;
+      letter-spacing: 0.15em;
+    }
+
+    /* ── DIVIDER ── */
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border) 0%, transparent 100%);
+      margin-bottom: 40px;
+    }
+
+    /* ── ENDPOINT CARDS ── */
+    .endpoints-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+
+    .ep-card {
+      background: #0d0d10;
+      padding: 28px;
+      transition: background 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .ep-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--red);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.3s ease;
+    }
+    .ep-card:hover { background: #111115; }
+    .ep-card:hover::before { transform: scaleX(1); }
+
+    .ep-method {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--red);
+      background: rgba(192,57,43,0.1);
+      border: 1px solid rgba(192,57,43,0.2);
+      padding: 2px 8px;
+      display: inline-block;
+      margin-bottom: 12px;
+      letter-spacing: 0.1em;
+    }
+
+    .ep-path {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(13px, 1.4vw, 15px);
+      color: var(--paper);
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+    .ep-path .param { color: var(--gold); }
+
+    .ep-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .ep-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: rgba(200,169,110,0.6);
+      border: 1px solid rgba(200,169,110,0.15);
+      padding: 2px 8px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .try-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      padding: 6px 14px;
+      background: transparent;
+      border: 1px solid rgba(200,169,110,0.2);
+      color: var(--gold);
+      cursor: pointer;
+      margin-top: 16px;
+      transition: all 0.2s;
+      display: inline-block;
+    }
+    .try-btn:hover {
+      background: rgba(200,169,110,0.1);
+      border-color: var(--gold);
+    }
+
+    /* ── RESPONSE DEMO ── */
+    .response-panel {
+      background: #080809;
+      border: 1px solid var(--border);
+      margin-top: 40px;
+      overflow: hidden;
+    }
+
+    .response-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #0d0d10;
+    }
+
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.red    { background: #c0392b; }
+    .dot.yellow { background: #c8a96e; }
+    .dot.green  { background: #27ae60; }
+
+    .response-url {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      flex: 1;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .response-status {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: #27ae60;
+      border: 1px solid rgba(39,174,96,0.3);
+      padding: 2px 8px;
+    }
+
+    pre {
+      padding: 24px;
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(10px, 1.1vw, 12px);
+      line-height: 1.7;
+      color: rgba(245,240,232,0.75);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .json-key    { color: #c8a96e; }
+    .json-str    { color: #a8d8a8; }
+    .json-num    { color: #85c1e9; }
+    .json-bool   { color: #c0392b; }
+    .json-null   { color: var(--muted); }
+
+    /* ── TRY IT SECTION ── */
+    .tryit-wrap {
+      background: #080809;
+      border: 1px solid var(--border);
+    }
+
+    .tryit-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #0d0d10;
+    }
+
+    .tryit-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .tryit-body { padding: 24px; }
+
+    .input-row {
+      display: flex;
+      gap: 0;
+      margin-bottom: 16px;
+    }
+
+    .url-select {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      background: #13131a;
+      border: 1px solid var(--border);
+      border-right: none;
+      color: var(--red);
+      padding: 10px 14px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .url-input {
+      flex: 1;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      background: #13131a;
+      border: 1px solid var(--border);
+      color: var(--paper);
+      padding: 10px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .url-input:focus { border-color: var(--gold); }
+    .url-input::placeholder { color: rgba(138,127,112,0.4); }
+
+    .send-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      padding: 10px 24px;
+      background: var(--red);
+      border: 1px solid var(--red);
+      color: var(--paper);
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .send-btn:hover { background: var(--red-dark); }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #response-out {
+      background: #080809;
+      border: 1px solid var(--border);
+      min-height: 200px;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    #response-out pre {
+      padding: 20px;
+    }
+
+    .spinner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 24px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .spinner.active { display: flex; }
+
+    .spin-ring {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(200,169,110,0.2);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* ── VIDEO RESPONSE CARD ── */
+    .video-note {
+      background: rgba(192,57,43,0.06);
+      border: 1px solid rgba(192,57,43,0.2);
+      border-left: 3px solid var(--red);
+      padding: 16px 20px;
+      margin-top: 16px;
+      font-size: 13px;
+      color: rgba(245,240,232,0.65);
+      line-height: 1.7;
+    }
+    .video-note strong { color: var(--paper); font-weight: 400; }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 40px clamp(24px, 6vw, 100px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-logo {
+      font-family: 'Noto Serif JP', serif;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .footer-logo span { color: var(--red); }
+
+    .footer-meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .footer-kanji {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 28px;
+      color: rgba(200,169,110,0.2);
+    }
+
+    /* ── SAKURA PARTICLES ── */
+    .sakura-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ── SCROLL INDICATOR ── */
+    .scroll-line {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--red), var(--gold));
+      z-index: 10000;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(5deg); }
+    }
+
+    /* ── SCROLL ANIMATIONS ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* ── TORII DECORATION ── */
+    .torii-sep {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin: 0 0 16px;
+    }
+    .torii-sep::before,
+    .torii-sep::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .torii-glyph {
+      font-family: 'Noto Serif JP', serif;
+      font-size: 18px;
+      color: var(--red);
+      opacity: 0.5;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #080809; }
+    ::-webkit-scrollbar-thumb { background: rgba(200,169,110,0.3); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+    @media (max-width: 640px) {
+      .jp-vert { display: none; }
+      .stats { gap: 20px; }
+      .input-row { flex-wrap: wrap; }
+      .url-select { border-right: 1px solid var(--border); }
+      .url-input { width: 100%; border-top: none; }
+      .send-btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Scroll progress line -->
+<div class="scroll-line" id="scrollLine"></div>
+
+<!-- Vertical decorative text -->
+<div class="jp-vert jp-vert-left">アニメ・スクレイパー・API・日本・動画・エピソード</div>
+<div class="jp-vert jp-vert-right">おたく・でス・クラウド・サービス・ウェブ・インターフェース</div>
+
+<!-- Kanji watermarks -->
+<div class="kanji-bg k1">動</div>
+<div class="kanji-bg k2">桜</div>
+
+<!-- Sakura particles canvas -->
+<canvas class="sakura-canvas" id="sakura"></canvas>
+
+<!-- ══════════ HEADER ══════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-main">Fhmie<span>API</span></div>
+    <div class="logo-jp">アニメ API</div>
+  </div>
+  <div class="header-badge">v1.0.0 · LIVE</div>
+</header>
+
+<!-- ══════════ HERO ══════════ -->
+<div class="hero">
+  <div class="hero-kana">✦ アニメ REST API ✦ otakudesu scraper</div>
+  <h1 class="hero-title">
+    Anime<span class="accent">API</span>
+    <span class="sub">Streaming · Episodes · Search · Schedule</span>
+  </h1>
+  <p class="hero-desc">
+    REST API berbasis scraper untuk data anime dari Otakudesu. 
+    Tersedia endpoint untuk ongoing, complete, detail anime, stream video, pencarian, genre, dan jadwal rilis.
+  </p>
+  <div class="hero-btns">
+    <a href="#endpoints" class="btn btn-primary">LIHAT ENDPOINT</a>
+    <a href="#tryit" class="btn btn-ghost">COBA LANGSUNG →</a>
+  </div>
+</div>
+
+<!-- ══════════ STATS ══════════ -->
+<div class="stats">
+  <div class="stat-item">
+    <div class="stat-num">8<span>+</span></div>
+    <div class="stat-label">Endpoint</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">∞</div>
+    <div class="stat-label">Anime Data</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">0<span>¥</span></div>
+    <div class="stat-label">Free to Use</div>
+  </div>
+</div>
+
+<!-- ══════════ ENDPOINTS ══════════ -->
+<section id="endpoints">
+  <div class="section-header reveal">
+    <div class="section-num">01</div>
+    <h2 class="section-title">Endpoint Reference</h2>
+    <div class="section-jp">エンドポイント</div>
+  </div>
+  <div class="divider"></div>
+
+  <div class="endpoints-grid">
+
+    <!-- Ongoing -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/ongoing<span class="param">?page=1</span></div>
+      <div class="ep-desc">Daftar anime yang sedang tayang (ongoing). Mendukung pagination dengan query <code style="color:var(--gold)">?page=</code>.</div>
+      <div class="ep-tags">
+        <span class="tag">Pagination</span>
+        <span class="tag">Thumbnail</span>
+        <span class="tag">Episode</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/ongoing?page=1')">▶ TRY IT</button>
+    </div>
+
+    <!-- Complete -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/complete<span class="param">?page=1</span></div>
+      <div class="ep-desc">Daftar anime yang sudah tamat (complete). Filter per halaman dengan query <code style="color:var(--gold)">?page=</code>.</div>
+      <div class="ep-tags">
+        <span class="tag">Pagination</span>
+        <span class="tag">Rating</span>
+        <span class="tag">Thumbnail</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/complete?page=1')">▶ TRY IT</button>
+    </div>
+
+    <!-- Anime Detail -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/anime/<span class="param">:slug</span></div>
+      <div class="ep-desc">Detail lengkap anime: sinopsis, genre, total episode, info (studio, tahun, tipe) dan daftar episode.</div>
+      <div class="ep-tags">
+        <span class="tag">Synopsis</span>
+        <span class="tag">Genres</span>
+        <span class="tag">Episodes List</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/anime/sousou-no-frieren-sub-indo')">▶ TRY IT</button>
+    </div>
+
+    <!-- Episode + Video -->
+    <div class="ep-card reveal" style="border-left:2px solid var(--red)">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/episode/<span class="param">:slug</span></div>
+      <div class="ep-desc">Data streaming per episode. Mengembalikan daftar server video (iframe URL), navigasi prev/next, dan link download berbagai kualitas.</div>
+      <div class="ep-tags">
+        <span class="tag">🎬 VIDEO SERVERS</span>
+        <span class="tag">Navigation</span>
+        <span class="tag">Download</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/episode/sousou-no-frieren-episode-1-sub-indo')">▶ TRY IT</button>
+    </div>
+
+    <!-- Search -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/search<span class="param">?q=naruto</span></div>
+      <div class="ep-desc">Pencarian anime berdasarkan judul. Hasil meliputi thumbnail, jumlah episode, dan status.</div>
+      <div class="ep-tags">
+        <span class="tag">Full-text Search</span>
+        <span class="tag">Status</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/search?q=naruto')">▶ TRY IT</button>
+    </div>
+
+    <!-- Genres List -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/genres</div>
+      <div class="ep-desc">Menampilkan semua genre yang tersedia beserta slug untuk dipakai di endpoint genre detail.</div>
+      <div class="ep-tags">
+        <span class="tag">Genre List</span>
+        <span class="tag">Slug</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/genres')">▶ TRY IT</button>
+    </div>
+
+    <!-- Genre anime -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/genres/<span class="param">:slug</span><span class="param">?page=1</span></div>
+      <div class="ep-desc">Anime berdasarkan genre tertentu. Contoh: <code style="color:var(--gold)">/api/genres/action</code> untuk genre Action.</div>
+      <div class="ep-tags">
+        <span class="tag">Pagination</span>
+        <span class="tag">Filter Genre</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/genres/action?page=1')">▶ TRY IT</button>
+    </div>
+
+    <!-- Schedule -->
+    <div class="ep-card reveal">
+      <div class="ep-method">GET</div>
+      <div class="ep-path">/api/schedule</div>
+      <div class="ep-desc">Jadwal rilis mingguan anime ongoing. Menampilkan daftar per hari dari Senin sampai Minggu.</div>
+      <div class="ep-tags">
+        <span class="tag">Weekly</span>
+        <span class="tag">Monday–Sunday</span>
+      </div>
+      <button class="try-btn" onclick="fillTry('/api/schedule')">▶ TRY IT</button>
+    </div>
+
+  </div>
+
+  <!-- Video note -->
+  <div class="video-note reveal">
+    <strong>🎬 Tentang /api/episode/:slug</strong><br/>
+    Endpoint episode mengembalikan <strong>servers[]</strong> — array berisi URL streaming video (iframe embed) dari berbagai mirror server. 
+    Setiap server memiliki field <code style="color:var(--gold)">server</code> (nama), <code style="color:var(--gold)">url</code> (iframe src), dan <code style="color:var(--gold)">type: "iframe"</code>.
+    Integrasikan langsung ke tag <code style="color:var(--gold)">&lt;iframe&gt;</code> di halaman streaming kamu.
+    Juga tersedia <strong>downloads[]</strong> per kualitas (360p, 480p, 720p) dengan berbagai mirror host.
+  </div>
+</section>
+
+<!-- ══════════ RESPONSE EXAMPLE ══════════ -->
+<section>
+  <div class="section-header reveal">
+    <div class="section-num">02</div>
+    <h2 class="section-title">Contoh Response</h2>
+    <div class="section-jp">レスポンス例</div>
+  </div>
+  <div class="divider"></div>
+
+  <div class="response-panel reveal">
+    <div class="response-toolbar">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+      <div class="response-url">GET /api/episode/sousou-no-frieren-episode-1-sub-indo</div>
+      <div class="response-status">200 OK</div>
+    </div>
+    <pre id="exampleJson"><span class="json-key">{</span>
+  <span class="json-key">"status"</span>: <span class="json-bool">true</span>,
+  <span class="json-key">"data"</span>: <span class="json-key">{</span>
+    <span class="json-key">"title"</span>: <span class="json-str">"Sousou no Frieren Episode 1 Sub Indo"</span>,
+    <span class="json-key">"animeTitle"</span>: <span class="json-str">"Sousou no Frieren"</span>,
+    <span class="json-key">"animeSlug"</span>: <span class="json-str">"sousou-no-frieren-sub-indo"</span>,
+    <span class="json-key">"navigation"</span>: <span class="json-key">{</span>
+      <span class="json-key">"prev"</span>: <span class="json-null">null</span>,
+      <span class="json-key">"next"</span>: <span class="json-key">{</span>
+        <span class="json-key">"slug"</span>: <span class="json-str">"sousou-no-frieren-episode-2-sub-indo"</span>,
+        <span class="json-key">"link"</span>: <span class="json-str">"https://otakudesu.blog/episode/..."</span>
+      <span class="json-key">}</span>
+    <span class="json-key">}</span>,
+    <span class="json-key">"totalServers"</span>: <span class="json-num">3</span>,
+    <span class="json-key">"servers"</span>: <span class="json-key">[</span>
+      <span class="json-key">{</span>
+        <span class="json-key">"server"</span>: <span class="json-str">"Desustream"</span>,
+        <span class="json-key">"url"</span>: <span class="json-str">"https://desustream.me/embed/?id=xxxxx"</span>,
+        <span class="json-key">"type"</span>: <span class="json-str">"iframe"</span>
+      <span class="json-key">}</span>,
+      <span class="json-key">{</span>
+        <span class="json-key">"server"</span>: <span class="json-str">"Neonime"</span>,
+        <span class="json-key">"url"</span>: <span class="json-str">"https://neonime.fun/embed/..."</span>,
+        <span class="json-key">"type"</span>: <span class="json-str">"iframe"</span>
+      <span class="json-key">}</span>
+    <span class="json-key">]</span>,
+    <span class="json-key">"downloads"</span>: <span class="json-key">[</span>
+      <span class="json-key">{</span>
+        <span class="json-key">"quality"</span>: <span class="json-str">"720p"</span>,
+        <span class="json-key">"links"</span>: <span class="json-key">[</span>
+          <span class="json-key">{</span> <span class="json-key">"host"</span>: <span class="json-str">"GDrive"</span>, <span class="json-key">"url"</span>: <span class="json-str">"https://drive.google.com/..."</span> <span class="json-key">}</span>
+        <span class="json-key">]</span>
+      <span class="json-key">}</span>
+    <span class="json-key">]</span>
+  <span class="json-key">}</span>
+<span class="json-key">}</span></pre>
+  </div>
+</section>
+
+<!-- ══════════ TRY IT ══════════ -->
+<section id="tryit">
+  <div class="section-header reveal">
+    <div class="section-num">03</div>
+    <h2 class="section-title">Coba Langsung</h2>
+    <div class="section-jp">試してみる</div>
+  </div>
+  <div class="divider"></div>
+
+  <div class="tryit-wrap reveal">
+    <div class="tryit-header">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+      <div class="tryit-title">API Console — アピコンソール</div>
+    </div>
+    <div class="tryit-body">
+      <div class="input-row">
+        <select class="url-select" id="methodSel">
+          <option value="GET">GET</option>
+        </select>
+        <input
+          id="urlInput"
+          class="url-input"
+          type="text"
+          placeholder="/api/ongoing?page=1"
+          value="/api/ongoing?page=1"
+        />
+        <button class="send-btn" id="sendBtn" onclick="sendRequest()">SEND →</button>
+      </div>
+
+      <div class="ep-tags" style="margin-bottom:20px">
+        <span class="tag" style="cursor:pointer" onclick="fillTry('/api/ongoing')">/ongoing</span>
+        <span class="tag" style="cursor:pointer" onclick="fillTry('/api/complete')">/complete</span>
+        <span class="tag" style="cursor:pointer" onclick="fillTry('/api/search?q=attack+on+titan')">/search</span>
+        <span class="tag" style="cursor:pointer" onclick="fillTry('/api/genres')">/genres</span>
+        <span class="tag" style="cursor:pointer" onclick="fillTry('/api/schedule')">/schedule</span>
+      </div>
+
+      <div id="response-out">
+        <div class="spinner" id="spinner">
+          <div class="spin-ring"></div>
+          <span>Menghubungi server...</span>
+        </div>
+        <pre id="responseText" style="display:none"></pre>
+      </div>
+
+      <div id="respMeta" style="display:none; margin-top:12px; display:flex; gap:16px; flex-wrap:wrap">
+        <span id="respStatus" style="font-family:'Space Mono',monospace;font-size:11px;color:#27ae60;border:1px solid rgba(39,174,96,0.3);padding:2px 10px"></span>
+        <span id="respTime" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)"></span>
+        <span id="respSize" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ USAGE GUIDE ══════════ -->
+<section>
+  <div class="section-header reveal">
+    <div class="section-num">04</div>
+    <h2 class="section-title">Cara Pakai</h2>
+    <div class="section-jp">使い方</div>
+  </div>
+  <div class="divider"></div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:1px;background:var(--border);border:1px solid var(--border)" class="reveal">
+
+    <div style="background:#0d0d10;padding:28px">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:.1em;margin-bottom:12px">FETCH API</div>
+      <pre style="padding:0;font-size:11px;color:rgba(245,240,232,0.7)"><span style="color:#c8a96e">const</span> <span style="color:#85c1e9">res</span> = <span style="color:#c8a96e">await</span> fetch(
+  <span style="color:#a8d8a8">'/api/episode/slug'</span>
+);
+<span style="color:#c8a96e">const</span> <span style="color:#85c1e9">data</span> = <span style="color:#c8a96e">await</span> res.json();
+<span style="color:#c8a96e">const</span> src = data.data.servers[<span style="color:#85c1e9">0</span>].url;
+<span style="color:rgba(200,169,110,0.5)">// → gunakan di &lt;iframe src={src}&gt;</span></pre>
+    </div>
+
+    <div style="background:#0d0d10;padding:28px">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:.1em;margin-bottom:12px">AXIOS</div>
+      <pre style="padding:0;font-size:11px;color:rgba(245,240,232,0.7)"><span style="color:#c8a96e">const</span> { <span style="color:#85c1e9">data</span> } = <span style="color:#c8a96e">await</span>
+  axios.get(<span style="color:#a8d8a8">'/api/search'</span>, {
+    params: { q: <span style="color:#a8d8a8">'naruto'</span> }
+  });
+<span style="color:rgba(200,169,110,0.5)">// data.results → array anime</span></pre>
+    </div>
+
+    <div style="background:#0d0d10;padding:28px">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:.1em;margin-bottom:12px">EMBED VIDEO</div>
+      <pre style="padding:0;font-size:11px;color:rgba(245,240,232,0.7)"><span style="color:rgba(200,169,110,0.5)">// Tampilkan player</span>
+&lt;<span style="color:#c0392b">iframe</span>
+  <span style="color:#c8a96e">src</span>=<span style="color:#a8d8a8">{servers[0].url}</span>
+  <span style="color:#c8a96e">allowfullscreen</span>
+  <span style="color:#c8a96e">width</span>=<span style="color:#a8d8a8">"100%"</span>
+  <span style="color:#c8a96e">height</span>=<span style="color:#a8d8a8">"480"</span>
+/&gt;</pre>
+    </div>
+
+  </div>
+</section>
+
+<!-- ══════════ FOOTER ══════════ -->
+<footer>
+  <div>
+    <div class="footer-logo">Fhmie<span>API</span></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px;letter-spacing:.05em">Unofficial Anime Scraper API · Not for commercial use</div>
+  </div>
+  <div class="footer-kanji">桜</div>
+  <div class="footer-meta">
+    <div>Developer <span style="color:var(--gold)">FhmiKunz</span></div>
+    <div style="margin-top:4px;opacity:.5">otakudesu.blog scraper · v1.0.0</div>
+  </div>
+</footer>
+
+<script>
+/* ──────── SAKURA PARTICLES ──────── */
+(function() {
+  const canvas = document.getElementById('sakura');
+  const ctx = canvas.getContext('2d');
+  let W, H, petals = [];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  const colors = ['#c0392b','#c8a96e','#e8b4b8','#d4a0a4'];
+
+  function createPetal() {
+    return {
+      x: Math.random() * W,
+      y: -20,
+      size: Math.random() * 5 + 3,
+      speedY: Math.random() * 1.2 + 0.4,
+      speedX: (Math.random() - 0.5) * 0.6,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.04,
+      opacity: Math.random() * 0.5 + 0.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: Math.random() * 0.03 + 0.01,
+    };
+  }
+
+  function drawPetal(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation);
+    ctx.globalAlpha = p.opacity;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size, p.size * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+
+    if (petals.length < 28 && Math.random() < 0.04) petals.push(createPetal());
+
+    petals = petals.filter(p => {
+      p.wobble += p.wobbleSpeed;
+      p.x += p.speedX + Math.sin(p.wobble) * 0.5;
+      p.y += p.speedY;
+      p.rotation += p.rotSpeed;
+      drawPetal(p);
+      return p.y < H + 30;
+    });
+
+    requestAnimationFrame(animate);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  animate();
+})();
+
+/* ──────── SCROLL PROGRESS ──────── */
+window.addEventListener('scroll', () => {
+  const total = document.body.scrollHeight - window.innerHeight;
+  const pct = (window.scrollY / total) * 100;
+  document.getElementById('scrollLine').style.width = pct + '%';
+});
+
+/* ──────── REVEAL ON SCROLL ──────── */
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) {
+      setTimeout(() => e.target.classList.add('visible'), i * 60);
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+/* ──────── TRY IT ──────── */
+function fillTry(path) {
+  document.getElementById('urlInput').value = path;
+  document.getElementById('tryit').scrollIntoView({ behavior: 'smooth' });
+}
+
+function syntaxHL(json) {
+  return json
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(?=\s*:))/g,
+      '<span class="json-key">$1</span>')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")/g,
+      '<span class="json-str">$1</span>')
+    .replace(/\b(\d+\.?\d*)\b/g, '<span class="json-num">$1</span>')
+    .replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>')
+    .replace(/\bnull\b/g, '<span class="json-null">null</span>');
+}
+
+async function sendRequest() {
+  const url  = document.getElementById('urlInput').value.trim();
+  const btn  = document.getElementById('sendBtn');
+  const spin = document.getElementById('spinner');
+  const out  = document.getElementById('responseText');
+  const meta = document.getElementById('respMeta');
+
+  if (!url) return;
+
+  btn.disabled = true;
+  spin.classList.add('active');
+  out.style.display = 'none';
+  meta.style.display = 'none';
+
+  const t0 = performance.now();
+
+  try {
+    const res  = await fetch(url);
+    const ms   = Math.round(performance.now() - t0);
+    const text = await res.text();
+    let pretty;
+    try {
+      pretty = JSON.stringify(JSON.parse(text), null, 2);
+    } catch { pretty = text; }
+
+    out.innerHTML = syntaxHL(pretty);
+    out.style.display = 'block';
+
+    document.getElementById('respStatus').textContent = `${res.status} ${res.statusText}`;
+    document.getElementById('respStatus').style.color = res.ok ? '#27ae60' : '#c0392b';
+    document.getElementById('respTime').textContent = `⏱ ${ms}ms`;
+    document.getElementById('respSize').textContent =
+      `📦 ${(new Blob([text]).size / 1024).toFixed(1)} KB`;
+    meta.style.display = 'flex';
+
+  } catch (err) {
+    out.innerHTML = `<span style="color:var(--red)">Error: ${err.message}</span>`;
+    out.style.display = 'block';
+  } finally {
+    spin.classList.remove('active');
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('urlInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendRequest();
+});
+</script>
+</body>
+</html>
